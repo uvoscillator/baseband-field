@@ -1,6 +1,8 @@
 name: Build
 on:
   push:
+    branches: ['**']
+    paths-ignore: ['**.md', '**.pdf', '.github/ISSUE_TEMPLATE/**']
   pull_request:
   workflow_dispatch:
   release:

@@ -1,0 +1,26 @@
+name: Manual correction
+description: Something in the manual is wrong, unclear or sounds odd
+labels: [manual]
+body:
+  - type: dropdown
+    id: language
+    attributes:
+      label: Which manual
+      options: [English, Russian]
+    validations: {required: true}
+  - type: input
+    id: page
+    attributes:
+      label: Page
+    validations: {required: true}
+  - type: textarea
+    id: text
+    attributes:
+      label: What is wrong, and how it should be
+      description: Any language is fine
+    validations: {required: true}
+  - type: input
+    id: credit
+    attributes:
+      label: How to name you among the proofreaders
+      description: Leave empty if you prefer not to be named

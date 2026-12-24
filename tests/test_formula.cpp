@@ -1,0 +1,26 @@
+// Baseband Field: a modular for the radio spectrum (VCV Rack 2)
+// Copyright (C) 2026 Sergei Komarov
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "../src/ui.hpp"
+#include "../src/osc_engine.hpp"
+#include <chrono>
+#include <cstdio>
+using namespace iq;
+static int fails = 0;
+static void check(const std::string& n, bool ok, double v) { printf("%s  %-60s %g\n", ok ? "ok  " : "FAIL", n.c_str(), v); if (!ok) fails++; }
+static float scr[Formula::DEPTH * Formula::MAX];
+static float eval(const char* s, float x = 0, float t = 0, float a = 0, int n = 0) { Formula f; if (!f.compile(s)) { printf("   %s -> %s\n", s, f.error.c_str()); return NAN; } Formula::Frame r; for (float& v : r.scalar) v = 0; r.scalar[Formula::T] = t; r.scalar[Formula::A] = a; r.scalar[Formula::COUNT] = 512; float X[4] = {x, x, x, x}, N[4] = {float(n), float(n), float(n), float(n)}, F[4] = {0}, o[4]; r.x = X; r.n = N; r.f = F; r.picture = NULL; Formula::run(f.loud, r, 4, scr, o); return o[3]; }
+Plugin plug;
+int main() {
+	random::init(); init(&plug);
+	struct { const char* s; double v; } ex[] = {{"1+2*3", 7}, {"(1+2)*3", 9}, {"2^3^2", 512}, {"-2^2", -4}, {"2^-1", .5}, {"10-4-3", 3}, {"7 % 4", 3}, {"-1 % 4", 3}, {"30x", 15}, {"2sin(t)", 2 * sin(2)}, {"2x^2", .5}, {"(a+1)(x-1)", -.625}, {"x(1-x)", .25}, {"1 < 2", 1}, {"3 & 6", 2}, {"1 | 6", 7}, {"0 ? 5 : 7", 7}, {"1 ? 0 ? 1 : 2 : 3", 2}, {"x > 0 && t > 5", 0}, {"!0", 1}, {"3 != 3", 0}, {"min(3, max(1, 2))", 2}, {"clamp(9, 0, 4)", 4}, {"mix(10, 20, a)", 12.5}, {"pi", PI}, {"1/0", 0}, {"2exp(1)", 2 * M_E}, {".5+1.25", 1.75}, {"cos(100)", cos(100)}, {"sin(1000)", sin(1000)}, {"frac(-0.25)", .75}, {"step(1, t)", 1}, {"tri(pi/2)", 1}, {"saw(pi/2)", .5}, {"n % 16 == 0", 1}, {"  1 + 1  ", 2}};
+	for (auto& e : ex) { float v = eval(e.s, .5, 2, .25, 32); check(e.s, std::fabs(v - e.v) < 2e-4 * std::max(1., std::fabs(e.v)), v); }
+	for (const char* b : {"", " ", "1+", "(1", "1)", "foo", "sin", "sin(", "sin()", "min(1)", "min(1,2,3)", "1 2 $", "x ? 1", "* 3", "1;2;3", "..", "xt", ";", "1 ;; 2", "#", "\xd1\x85"}) { Formula f; bool ok = f.compile(b); check(std::string("rejected: '") + b + "'  " + f.error, !ok && !f.error.empty(), 0); }
+	{ Formula f; std::string deep(5000, '('); check("5000 brackets do no harm", !f.compile(deep), 0); std::string m(5000, '-'); check("5000 minuses do no harm", !f.compile(m + "1"), 0); std::string l = "1"; for (int k = 0; k < 3000; k++) l += "+1"; check("endless sum do no harm", !f.compile(l), 0); std::string r; for (int k = 0; k < 40; k++) r += "1+("; check("deep stack is refused", !f.compile(r + "1" + std::string(40, ')')), 0); }
+	{ Rng r; const char* bits[] = {"x", "t", "a", "n", "sin(", "noise(", ")", ")", "(", "+", "-", "*", "/", "^", "%", "&", "|", "<", "?", ":", ",", "3", "0.5", " ", ";", "rand(", "pow(", "log(", "pic(", "=="}; int good = 0, bad = 0; for (int k = 0; k < 300000; k++) { std::string s; int L = 1 + r.next() % 12; for (int j = 0; j < L; j++) s += bits[r.next() % 30]; Formula f; if (!f.compile(s)) continue; good++; Formula::Frame fr; for (float& v : fr.scalar) v = r.bi() * 9; float X[8], N[8], F[8], o[8]; for (int j = 0; j < 8; j++) X[j] = r.bi(), N[j] = j * 77, F[j] = r.bi() * 150; fr.x = X; fr.n = N; fr.f = F; fr.picture = NULL; Formula::run(f.loud, fr, 8, scr, o); if (!f.bend.empty()) Formula::run(f.bend, fr, 8, scr, o); } check("300000 random texts, valid ones run", good > 1000 && !bad, good); }
+	// in the module: every example sounds, stays in range, and is affordable
+	Module::ProcessArgs a; a.sampleRate = 384000; a.sampleTime = 1 / 384000.f; a.frame = 0;
+	struct { const char* n; const char* s; } exs[] = {{"Rings", "cos(30x^2 - t) * cos(7x + t/3)"}, {"Moire", "sin(40x + 2t) * sin((40 + 9a)x - 2t)"}, {"Walking station", "pulse(x - 0.8sin(t/2), 0.04)"}, {"Clouds", "noise(9x, t)^4 * 2"}, {"Sierpinski", "(n/8 & t*12) == 0"}, {"Weaving", "sq(25x + 3sin(t)) * sq(5t)"}, {"Rain", "rand(n + 97floor(t*6 + rand(n))) > 0.97 - a/9"}, {"Heartbeat", "exp(-6frac(t)) * pulse(x, 0.1 + frac(t))"}, {"Interference", "sin(20abs(x - 0.4) - 3t) + sin(20abs(x + 0.4) - 3t) - 0.6"}, {"Breathing", "n % 16 == 0 ; 0.12sin(4x + t)"}, {"Zoom", "n % 8 == 0 ; x(exp(-2frac(t/9)) - 1)"}, {"Picture", "pic(x, p)^(1 + 4a)"}, {"Wind", "pic(x, p) ; 0.08sin(6x + 2t)"}, {"Silent bad numbers", "log(0-1)^0.5 + 1/0 + (0-1)^0.5"}};
+	for (auto& e : exs) { Module* o = modelOsc->createModule(); json_t* j = json_pack("{s:s}", "formula", e.s); o->dataFromJson(j); o->params[5].setValue(6); o->params[1].setValue(log2f(100000)); o->params[2].setValue(-.4); auto t0 = std::chrono::steady_clock::now(); double p = 0, pk = 0; int T = 384000 * 1.5; bool fin = true; for (int n = 0; n < T; n++) { o->process(a); float i = o->outputs[0].voltages[0], q = o->outputs[0].voltages[1]; fin = fin && std::isfinite(i) && std::isfinite(q); p += i * i + q * q; pk = std::max<double>(pk, std::fabs(i)); } double cpu = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / 1.5 * 100, r = std::sqrt(p / T); bool quiet = !strcmp(e.n, "Silent bad numbers"); char b[99]; snprintf(b, 99, "%-20s cpu %4.1f%%  peak %4.1f V  rms", e.n, cpu, pk); check(b, fin && (quiet || r > .1) && r < 5 && cpu < 40, r); delete o; }
+	printf(fails ? "\n%d FAILED\n" : "\nALL PASSED\n", fails); return fails;
+}

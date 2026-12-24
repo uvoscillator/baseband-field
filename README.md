@@ -4,17 +4,34 @@
 
 **Free and open source, now and after the beta.** No paid version, no locked modules. The license is GPL-3.0, so it stays open.
 
+## Download and install
+**1. Get [VCV Rack 2](https://vcvrack.com/Rack)**, the free one is enough. Open it once.
+
+**2. Download Baseband Field 2.7.1:**
+
+| Your computer | File |
+|---|---|
+| Windows | [win-x64](https://github.com/uvoscillator/baseband-field/releases/download/v2.7.1/BasebandField-2.7.1-win-x64.vcvplugin) |
+| Mac with an Apple chip (M1 and later) | [mac-arm64](https://github.com/uvoscillator/baseband-field/releases/download/v2.7.1/BasebandField-2.7.1-mac-arm64.vcvplugin) |
+| Mac with an Intel chip | [mac-x64](https://github.com/uvoscillator/baseband-field/releases/download/v2.7.1/BasebandField-2.7.1-mac-x64.vcvplugin) |
+| Linux | [lin-x64](https://github.com/uvoscillator/baseband-field/releases/download/v2.7.1/BasebandField-2.7.1-lin-x64.vcvplugin) |
+
+Not sure which Mac you have? Apple menu → About This Mac.
+
+**3. Put the file in place.** In Rack choose **Help → Open user folder** and drop the file into the `plugins-...` folder there. Do not unpack it.
+
+**4. Restart Rack** and set **Engine → Sample rate → 384 kHz**. Right-click an empty place in the rack and search for Baseband.
+
+**5. Open a patch:** File → Open, folder `plugins-.../BasebandField/patches`. Start with `night-ether.vcv`.
+
+Stuck, or made something? Come to the [discussions](https://github.com/uvoscillator/baseband-field/discussions). Bugs and manual corrections go to the [issues](https://github.com/uvoscillator/baseband-field/issues).
+
+## What it is
 Spectrum here is a place, not a process: every cable carries a slice of radio band that you can tune, fill and transmit. Stations, combs, noise and sweeps live in it side by side. The modules shift this slice, mix it, draw it and cut sound out of it.
 
 Manuals with pictures of every module and patch: [English](Baseband-Field-manual-EN.pdf), [Russian](Baseband-Field-manual-RU.pdf).
 
 If you know [GNU Radio](https://www.gnuradio.org), you already know how this works: a cable is a complex stream, a patch is a flowgraph. If you don't, this is a playable way in. Baseband Field is not affiliated with GNU Radio and contains none of its code.
-
-## Installing
-Ready-made files for Windows, Linux and Mac are attached to the [releases](https://github.com/uvoscillator/baseband-field/releases) from 2.7.1 on.
-1. Download the `.vcvplugin` file for your system: `win-x64`, `lin-x64`, `mac-arm64` (Apple silicon) or `mac-x64` (Intel).
-2. In Rack choose **Help → Open user folder** and put the file into the `plugins-...` folder with the same system name.
-3. Restart Rack and set **Engine → Sample rate → 384 kHz**. Example patches are in the `BasebandField/patches` folder that appears there.
 
 ## Building on a Mac
 1. Install VCV Rack 2, open it once and close it.

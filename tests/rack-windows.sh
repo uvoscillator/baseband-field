@@ -1,5 +1,5 @@
 #!/bin/bash
-# Opens every patch in a real Rack without a window (MSYS2 on Windows): bash tests/rack-windows.sh <Rack folder>
+# Opens every patch in a real Rack without a window (Git Bash on Windows): bash tests/rack-windows.sh <Rack folder>
 # Rack runs its engine by itself when there is no sound card, so the modules are really working.
 RACK="$1"; HERE="$(cd "$(dirname "$0")/.." && pwd)"
 USERDIR="$(mktemp -d)/Rack тест"

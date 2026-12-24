@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Sergei Komarov
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <algorithm>
-#include <fstream>
+#include <sstream>
+#include "platform.hpp"
 #include "ui.hpp"
 #include "osc_engine.hpp"
 #include <osdialog.h>
@@ -200,9 +201,15 @@ struct FormulaHistory {
 		file = asset::user("BasebandField-formulas.txt");
 		// the plugin used to be called Spectral Modular: keep what was typed there
 		std::string old = asset::user("SpectralModular-formulas.txt");
-		std::ifstream f(system::isFile(file) || !system::isFile(old) ? file : old);
-		std::string l;
-		while (std::getline(f, l)) {
+		std::string from = system::isFile(file) || !system::isFile(old) ? file : old, all, l;
+		// not std::ifstream: on Windows it cannot open a path with non-Latin letters
+		if (std::FILE* f = iq::sys::openFile(from, false)) {
+			char buf[4096];
+			while (size_t n = std::fread(buf, 1, sizeof buf, f)) all.append(buf, n);
+			std::fclose(f);
+		}
+		std::istringstream lines(all);
+		while (std::getline(lines, l)) {
 			if (!l.empty() && l.back() == '\r') l.pop_back();
 			if (!l.empty()) list.push_back(l);
 		}
@@ -226,8 +233,10 @@ struct FormulaHistory {
 	}
 	void clear() { list.clear(); save(); }
 	void save() {
-		std::ofstream f(file, std::ios::trunc);
-		for (const std::string& l : list) f << l << "\n";
+		std::FILE* f = iq::sys::openFile(file, true);
+		if (!f) return;
+		for (const std::string& l : list) std::fprintf(f, "%s\n", l.c_str());
+		std::fclose(f);
 	}
 };
 

@@ -1,10 +1,14 @@
 {
   "slug": "BasebandField",
   "name": "Baseband Field",
-  "version": "2.7.0",
+  "version": "2.7.1",
   "license": "GPL-3.0-or-later",
   "brand": "Baseband",
   "author": "Sergei Komarov",
+  "pluginUrl": "https://github.com/uvoscillator/baseband-field",
+  "manualUrl": "https://github.com/uvoscillator/baseband-field/blob/main/Baseband-Field-manual-EN.pdf",
+  "sourceUrl": "https://github.com/uvoscillator/baseband-field",
+  "changelogUrl": "https://github.com/uvoscillator/baseband-field/blob/main/CHANGELOG.md",
   "description": "A modular for the radio spectrum. Spectrum here is a place, not a process: every cable carries a slice of radio band that you can tune, fill and transmit",
   "modules": [
     {
@@ -140,7 +144,6 @@
       "name": "Scan",
       "description": "Drives a receiver along the band and stops at stations",
       "tags": [
-        "Controller",
         "Random"
       ]
     },

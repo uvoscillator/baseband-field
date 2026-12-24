@@ -9,7 +9,7 @@ SLUG=BasebandField
 # All output goes both to the screen and to a log next to this script
 exec > >(tee "$SRC/install-log.txt") 2>&1
 date; sw_vers; uname -m
-VERSION=2.7.0
+VERSION=2.7.1
 fail() { echo; echo "ERROR: $1"; exit 1; }
 
 [ "$(uname -s)" = Darwin ] || fail "this script is for macOS only"

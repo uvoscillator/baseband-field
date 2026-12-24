@@ -14,17 +14,8 @@
 #include <string>
 #include <thread>
 #include <vector>
-#include <arpa/inet.h>
-#include <csignal>
-#include <fcntl.h>
-#include <netdb.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
-#include <poll.h>
-#include <pthread.h>
-#include <sys/socket.h>
-#include <unistd.h>
 #include "osc_engine.hpp"
+#include "platform.hpp"
 
 namespace iq { inline namespace baseband {
 
@@ -221,11 +212,7 @@ private:
 	}
 
 	void run() {
-		// a vanished receiver must be an error code here, not a signal that kills the host
-		sigset_t s;
-		sigemptyset(&s);
-		sigaddset(&s, SIGPIPE);
-		pthread_sigmask(SIG_BLOCK, &s, NULL);
+		sys::networkThread();
 		rsRate = 0.f;
 		if (target == FILE_WAV) runFile();
 		else runLive();
@@ -257,18 +244,17 @@ private:
 		put32(h + 76, big ? 0xFFFFFFFFu : uint32_t(bytes));
 		std::fseek(f, 0, SEEK_SET);
 		std::fwrite(h, 1, HEAD, f);
-		std::fseek(f, 0, SEEK_END);
+		sys::seekEnd(f);
 	}
 	void runFile() {
 		int rate = fileRate;
 		outRate = rate;
 		char stamp[64];
 		time_t t = time(NULL);
-		struct tm tmv;
-		localtime_r(&t, &tmv);
+		std::tm tmv = sys::localTime(t);
 		strftime(stamp, sizeof stamp, "%Y-%m-%d_%H%M%S", &tmv);
 		std::string path = folder + "/ether_" + stamp + "_fs" + std::to_string(rate) + ".wav";
-		std::FILE* f = std::fopen(path.c_str(), "wb");
+		std::FILE* f = sys::openFile(path, true);
 		if (!f) { fail("Cannot write to this folder"); return; }
 		{ std::lock_guard<std::mutex> l(m); file = path; }
 		header(f, rate, 0);
@@ -315,72 +301,29 @@ private:
 	}
 
 	// ---------------------------------------------------------------- hardware
-	static void quiet(int fd) {
-#ifdef SO_NOSIGPIPE
-		int one = 1;
-		setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
-#endif
-		fcntl(fd, F_SETFD, FD_CLOEXEC);
-		fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
-	}
-	bool sendAll(int fd, const void* data, size_t bytes) {
+	bool sendAll(sys::Socket s, const void* data, size_t bytes) {
 		const char* p = (const char*) data;
 		int stalled = 0;
 		while (bytes) {
-			ssize_t n = ::send(fd, p, bytes, 0);
+			int n = sys::sendSome(s, p, bytes, 100);
+			if (n < 0) return false;
 			if (n > 0) { p += n; bytes -= size_t(n); stalled = 0; continue; }
-			if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) return false;
-			struct pollfd q = {fd, POLLOUT, 0};
-			poll(&q, 1, 100);
 			if (++stalled > (quit ? 3 : 50)) return false;
 		}
 		return true;
 	}
-	int connectTo(const std::string& h, int port) {
-		struct addrinfo hint, *res = NULL;
-		memset(&hint, 0, sizeof hint);
-		hint.ai_family = AF_INET;
-		hint.ai_socktype = SOCK_STREAM;
-		if (getaddrinfo(h.c_str(), std::to_string(port).c_str(), &hint, &res) != 0 || !res) return -1;
-		int fd = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
-		quiet(fd);
-		int r = ::connect(fd, res->ai_addr, res->ai_addrlen);
-		freeaddrinfo(res);
-		if (r != 0) {
-			struct pollfd q = {fd, POLLOUT, 0};
-			int err = 1;
-			socklen_t l = sizeof err;
-			if (errno != EINPROGRESS || poll(&q, 1, 2500) <= 0 || getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &l) != 0 || err) { close(fd); return -1; }
-		}
-		return fd;
-	}
-	int waitForBridge() {
-		int s = socket(AF_INET, SOCK_STREAM, 0), one = 1;
-		setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-		quiet(s);
-		struct sockaddr_in a;
-		memset(&a, 0, sizeof a);
-		a.sin_family = AF_INET;
-		a.sin_port = htons(uint16_t(fl2kPort));
-		a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);  // this computer only
-		if (bind(s, (struct sockaddr*) &a, sizeof a) != 0 || listen(s, 1) != 0) {
-			close(s);
-			fail("Port is busy: another SINK is running");
-			return -1;
-		}
+	sys::Socket waitForBridge() {
+		sys::Socket s = sys::listenLocal(fl2kPort);
+		if (s == sys::NO_SOCKET) { fail("Port is busy: another SINK is running"); return s; }
 		setText("Waiting for fl2000-bridge");
-		int fd = -1;
-		while (!quit && fd < 0) {
-			struct pollfd q = {s, POLLIN, 0};
-			if (poll(&q, 1, 100) > 0) fd = accept(s, NULL, NULL);
-		}
-		close(s);
-		if (fd >= 0) quiet(fd);
-		return fd;
+		sys::Socket c = sys::NO_SOCKET;
+		while (!quit && c == sys::NO_SOCKET) c = sys::acceptFrom(s, 100);
+		sys::closeSocket(s);
+		return c;
 	}
 	void runLive() {
 		bool rp = target == RED_PITAYA;
-		std::vector<int> data, ctrl;
+		std::vector<sys::Socket> data, ctrl;
 		int rate = 1000000, code = 0;
 		if (rp) {
 			std::string h = host.empty() ? findBoard() : host;
@@ -392,12 +335,12 @@ private:
 			setText("Connecting to " + h);
 			for (int o = 0; o < 2; o++) {
 				if (!(outputs >> o & 1)) continue;
-				int c = connectTo(h, rpPort + o);
-				int d = c < 0 ? -1 : connectTo(h, rpPort + o);
+				sys::Socket c = sys::connectTo(h, rpPort + o, 2500);
+				sys::Socket d = c == sys::NO_SOCKET ? c : sys::connectTo(h, rpPort + o, 2500);
 				uint32_t two = 2, three = 3;
-				if (d >= 0) { data.push_back(d); ctrl.push_back(c); }
-				else if (c >= 0) close(c);
-				if (d < 0 || !sendAll(c, &two, 4) || !sendAll(d, &three, 4)) {
+				if (d != sys::NO_SOCKET) { data.push_back(d); ctrl.push_back(c); }
+				else if (c != sys::NO_SOCKET) sys::closeSocket(c);
+				if (d == sys::NO_SOCKET || !sendAll(c, &two, 4) || !sendAll(d, &three, 4)) {
 					closeAll(data, ctrl);
 					fail("No answer from " + h + ": is sdr_transceiver on?");
 					return;
@@ -407,11 +350,10 @@ private:
 			}
 		}
 		else {
-			int fd = waitForBridge();
-			if (fd < 0) return;
-			data.push_back(fd);
-			int buf = 1 << 20;
-			setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &buf, sizeof buf);
+			sys::Socket s = waitForBridge();
+			if (s == sys::NO_SOCKET) return;
+			data.push_back(s);
+			sys::sendBuffer(s, 1 << 20);
 		}
 		outRate = rate;
 		setText("");
@@ -463,14 +405,14 @@ private:
 				if (f != tuned) {
 					tuned = f;
 					uint32_t cmd = uint32_t(std::lrint(f)) & 0x0FFFFFFF;
-					for (int c : ctrl) sendAll(c, &cmd, 4);
+					for (sys::Socket c : ctrl) sendAll(c, &cmd, 4);
 				}
 				for (Cx& v : y) {
 					if (std::fabs(v.i) > 0.999f || std::fabs(v.q) > 0.999f) clips++;
 					v.i = std::max(-0.999f, std::min(0.999f, v.i));
 					v.q = std::max(-0.999f, std::min(0.999f, v.q));
 				}
-				for (int d : data) ok = ok && sendAll(d, y.data(), y.size() * sizeof(Cx));
+				for (sys::Socket d : data) ok = ok && sendAll(d, y.data(), y.size() * sizeof(Cx));
 			}
 			else {
 				carrier.setFreq(f);
@@ -484,9 +426,9 @@ private:
 		closeAll(data, ctrl);
 		if (!ok && !quit) fail(rp ? "Connection to the board is lost" : "FL2000 bridge has gone");
 	}
-	static void closeAll(std::vector<int>& a, std::vector<int>& b) {
-		for (int f : a) close(f);
-		for (int f : b) close(f);
+	static void closeAll(std::vector<sys::Socket>& a, std::vector<sys::Socket>& b) {
+		for (sys::Socket s : a) sys::closeSocket(s);
+		for (sys::Socket s : b) sys::closeSocket(s);
 	}
 };
 

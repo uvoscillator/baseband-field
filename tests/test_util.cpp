@@ -6,7 +6,12 @@
 #include "../src/util_dsp.hpp"
 #include "../src/sink_engine.hpp"
 #include "../src/wav.hpp"
+#include <arpa/inet.h>
+#include <csignal>
 #include <dirent.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
 static int fails = 0;
 static void check(const char* n, bool ok, double v, const char* u) { printf("%s  %-56s %10.3f %s\n", ok ? "ok  " : "FAIL", n, v, u); if (!ok) fails++; }
 static double db(double x) { return 20 * std::log10(x + 1e-15); }

@@ -9,11 +9,8 @@
 #include <cstring>
 #include <string>
 #include <thread>
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <unistd.h>
 #include "dsp_iq.hpp"
+#include "platform.hpp"
 
 inline namespace baseband {
 
@@ -34,22 +31,15 @@ struct WavFile {
 	~WavFile() {
 		running = false;
 		if (reader.joinable()) reader.join();
-		if (map) munmap((void*) map, mapSize);
+		if (map) iq::sys::unmapFile(map, mapSize);
 	}
 	static uint32_t u32(const uint8_t* p) { return p[0] | p[1] << 8 | p[2] << 16 | uint32_t(p[3]) << 24; }
 	static uint16_t u16(const uint8_t* p) { return uint16_t(p[0] | p[1] << 8); }
 
 	/** Returns an error message, empty on success. */
 	std::string open(const std::string& path) {
-		int fd = ::open(path.c_str(), O_RDONLY);
-		if (fd < 0) return "Cannot open file";
-		struct stat st;
-		if (fstat(fd, &st) != 0 || st.st_size < 44) { ::close(fd); return "File is too short"; }
-		mapSize = size_t(st.st_size);
-		void* m = mmap(NULL, mapSize, PROT_READ, MAP_PRIVATE, fd, 0);
-		::close(fd);
-		if (m == MAP_FAILED) return "Cannot map file";
-		map = (const uint8_t*) m;
+		std::string error = iq::sys::mapFile(path, &map, &mapSize);
+		if (!error.empty()) return error;
 		bool rf64 = !memcmp(map, "RF64", 4);
 		if ((memcmp(map, "RIFF", 4) && !rf64) || memcmp(map + 8, "WAVE", 4)) return "Not a WAV file";
 		int format = 0;

@@ -1,0 +1,90 @@
+name: Build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+permissions:
+  contents: read
+env:
+  RACK: 2.6.6
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rack SDK
+        run: curl -fsSL -o sdk.zip https://vcvrack.com/downloads/Rack-SDK-$RACK-lin-x64.zip && unzip -q sdk.zip -d "$RUNNER_TEMP"
+      - name: Test files and network
+        run: g++ -std=c++11 -O2 tests/test_platform.cpp src/platform.cpp -lpthread -o "$RUNNER_TEMP/t" && cd "$RUNNER_TEMP" && ./t
+      - name: Build
+        run: make -j4 dist RACK_DIR="$RUNNER_TEMP/Rack-SDK"
+      - uses: actions/upload-artifact@v4
+        with: {name: lin-x64, path: dist/*.vcvplugin, if-no-files-found: error}
+
+  mac:
+    runs-on: macos-14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {cpu: arm64, target: arm64-apple-darwin}
+          - {cpu: x64, target: x86_64-apple-darwin}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rack SDK
+        run: curl -fsSL -o sdk.zip https://vcvrack.com/downloads/Rack-SDK-$RACK-mac-${{ matrix.cpu }}.zip && unzip -q sdk.zip -d "$RUNNER_TEMP"
+      - name: Test files and network
+        if: matrix.cpu == 'arm64'
+        run: c++ -std=c++11 -O2 tests/test_platform.cpp src/platform.cpp -o "$RUNNER_TEMP/t" && cd "$RUNNER_TEMP" && ./t
+      - name: Build
+        run: |
+          which zstd || brew install zstd
+          make -j4 dist RACK_DIR="$RUNNER_TEMP/Rack-SDK" CROSS_COMPILE=${{ matrix.target }} CODESIGN="codesign -f -s -"
+          file dist/BasebandField/plugin.dylib
+          codesign --verify dist/BasebandField/plugin.dylib
+      - uses: actions/upload-artifact@v4
+        with: {name: "mac-${{ matrix.cpu }}", path: dist/*.vcvplugin, if-no-files-found: error}
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: make tar unzip zstd mingw-w64-x86_64-gcc mingw-w64-x86_64-jq
+      - name: Rack SDK
+        run: curl -fsSL -o sdk.zip https://vcvrack.com/downloads/Rack-SDK-$RACK-win-x64.zip && unzip -q sdk.zip -d ..
+      - name: Test files and network
+        run: g++ -std=c++11 -O2 -municode -static tests/test_platform.cpp src/platform.cpp -lws2_32 -o ../t.exe && cd .. && ./t.exe
+      - name: Build
+        run: make -j4 dist RACK_DIR=../Rack-SDK
+      - uses: actions/upload-artifact@v4
+        with: {name: win-x64, path: dist/*.vcvplugin, if-no-files-found: error}
+      - name: Install Rack Free
+        run: |
+          curl -fsSL -o ../rack.exe https://vcvrack.com/downloads/RackFree-$RACK-win-x64.exe
+          MSYS2_ARG_CONV_EXCL='*' ../rack.exe /S
+          for n in $(seq 60); do [ -f "/c/Program Files/VCV/Rack2Free/Rack.exe" ] && break; sleep 2; done
+          sleep 5; ls "/c/Program Files/VCV/Rack2Free"
+      - name: Open every patch in Rack
+        run: bash tests/rack-windows.sh "/c/Program Files/VCV/Rack2Free"
+
+  release:
+    if: github.event_name == 'release'
+    needs: [linux, mac, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: files, merge-multiple: true}
+      - run: gh release upload "${{ github.event.release.tag_name }}" files/*.vcvplugin --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

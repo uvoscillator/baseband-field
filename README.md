@@ -8,12 +8,18 @@ Manuals with pictures of every module and patch: [English](Baseband-Field-manual
 
 If you know [GNU Radio](https://www.gnuradio.org), you already know how this works: a cable is a complex stream, a patch is a flowgraph. If you don't, this is a playable way in. Baseband Field is not affiliated with GNU Radio and contains none of its code.
 
-## Installing on a Mac
+## Installing
+Ready-made files for Windows, Linux and Mac are attached to the [releases](https://github.com/uvoscillator/baseband-field/releases) from 2.7.1 on.
+1. Download the `.vcvplugin` file for your system: `win-x64`, `lin-x64`, `mac-arm64` (Apple silicon) or `mac-x64` (Intel).
+2. In Rack choose **Help → Open user folder** and put the file into the `plugins-...` folder with the same system name.
+3. Restart Rack and set **Engine → Sample rate → 384 kHz**. Example patches are in the `BasebandField/patches` folder that appears there.
+
+## Building on a Mac
 1. Install VCV Rack 2, open it once and close it.
 2. In Terminal type `bash ` (with a space), drag `install-mac.command` into the window and press Enter. The log goes to `install-log.txt`.
 3. In Rack set **Engine → Sample rate → 384 kHz**, choose your device in the Audio module and open `patches/waterfall.vcv` or `patches/voice-on-air.vcv`.
 
-With the [Rack SDK](https://vcvrack.com/manual/Building) it builds in the usual way: `RACK_DIR=<sdk> make install`. Mac and Linux only for now: Ether and Sink use POSIX memory mapping and sockets, and a Windows port is welcome.
+With the [Rack SDK](https://vcvrack.com/manual/Building) it builds in the usual way: `RACK_DIR=<sdk> make install`. FL2000 on Windows has no bridge script yet.
 
 ## The standard
 - One polyphonic cable is one TRS cord: channel 1 = I (tip), channel 2 = Q (ring). Full scale is ±5 V.

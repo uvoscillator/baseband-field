@@ -25,19 +25,18 @@ jobs:
         with: {name: lin-x64, path: dist/*.vcvplugin, if-no-files-found: error}
 
   mac:
-    runs-on: macos-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {cpu: arm64, target: arm64-apple-darwin}
-          - {cpu: x64, target: x86_64-apple-darwin}
+          - {cpu: arm64, os: macos-latest, target: arm64-apple-darwin}
+          - {cpu: x64, os: macos-15-intel, target: x86_64-apple-darwin}
     steps:
       - uses: actions/checkout@v7
       - name: Rack SDK
         run: curl -fsSL -o sdk.zip https://vcvrack.com/downloads/Rack-SDK-$RACK-mac-${{ matrix.cpu }}.zip && unzip -q sdk.zip -d "$RUNNER_TEMP"
       - name: Test files and network
-        if: matrix.cpu == 'arm64'
         run: c++ -std=c++11 -O2 tests/test_platform.cpp src/platform.cpp -o "$RUNNER_TEMP/t" && cd "$RUNNER_TEMP" && ./t
       - name: Build
         run: |
@@ -92,16 +91,15 @@ jobs:
         run: bash tests/rack-windows.sh "/c/Program Files/VCV/Rack2Free"
 
   release:
-    if: github.event_name == 'release'
+    # Mac runners are sometimes unavailable: publish what has been built
+    if: always() && github.event_name == 'release' && needs.windows.result == 'success' && needs.linux.result == 'success'
     needs: [linux, mac, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v8
-        with: {path: files, pattern: "*-x64", merge-multiple: true}
-      - uses: actions/download-artifact@v8
-        with: {path: files, name: mac-arm64}
+        with: {path: files, pattern: "*-*64", merge-multiple: true}
       - run: gh release upload "${{ github.event.release.tag_name }}" files/*.vcvplugin --clobber --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}

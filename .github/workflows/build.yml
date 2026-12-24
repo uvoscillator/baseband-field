@@ -100,8 +100,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: {path: files, pattern: "*-*64", merge-multiple: true}
-      - run: gh release upload "${{ github.event.release.tag_name }}" files/*.vcvplugin --clobber --repo "$GITHUB_REPOSITORY"
+      - run: gh release upload "${{ github.event.release.tag_name }}" files/*.vcvplugin Baseband-Field-manual-*.pdf --clobber --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}

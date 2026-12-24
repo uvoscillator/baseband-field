@@ -2,6 +2,8 @@
 
 **A modular for the radio spectrum**, a plugin for [VCV Rack 2](https://vcvrack.com).
 
+**Free and open source, now and after the beta.** No paid version, no locked modules. The license is GPL-3.0, so it stays open.
+
 Spectrum here is a place, not a process: every cable carries a slice of radio band that you can tune, fill and transmit. Stations, combs, noise and sweeps live in it side by side. The modules shift this slice, mix it, draw it and cut sound out of it.
 
 Manuals with pictures of every module and patch: [English](Baseband-Field-manual-EN.pdf), [Russian](Baseband-Field-manual-RU.pdf).

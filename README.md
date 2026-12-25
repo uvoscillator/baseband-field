@@ -7,14 +7,14 @@
 ## Download and install
 **1. Get [VCV Rack 2](https://vcvrack.com/Rack)**, the free one is enough. Open it once.
 
-**2. Download Baseband Field 2.7.1:**
+**2. Download Baseband Field 2.7.2:**
 
 | Your computer | File |
 |---|---|
-| Windows | [win-x64](https://github.com/uvoscillator/baseband-field/releases/download/v2.7.1/BasebandField-2.7.1-win-x64.vcvplugin) |
-| Mac with an Apple chip (M1 and later) | [mac-arm64](https://github.com/uvoscillator/baseband-field/releases/download/v2.7.1/BasebandField-2.7.1-mac-arm64.vcvplugin) |
-| Mac with an Intel chip | [mac-x64](https://github.com/uvoscillator/baseband-field/releases/download/v2.7.1/BasebandField-2.7.1-mac-x64.vcvplugin) |
-| Linux | [lin-x64](https://github.com/uvoscillator/baseband-field/releases/download/v2.7.1/BasebandField-2.7.1-lin-x64.vcvplugin) |
+| Windows | [win-x64](https://github.com/uvoscillator/baseband-field/releases/download/v2.7.2/BasebandField-2.7.2-win-x64.vcvplugin) |
+| Mac with an Apple chip (M1 and later) | [mac-arm64](https://github.com/uvoscillator/baseband-field/releases/download/v2.7.2/BasebandField-2.7.2-mac-arm64.vcvplugin) |
+| Mac with an Intel chip | [mac-x64](https://github.com/uvoscillator/baseband-field/releases/download/v2.7.2/BasebandField-2.7.2-mac-x64.vcvplugin) |
+| Linux | [lin-x64](https://github.com/uvoscillator/baseband-field/releases/download/v2.7.2/BasebandField-2.7.2-lin-x64.vcvplugin) |
 
 Not sure which Mac you have? Apple menu → About This Mac.
 
@@ -22,7 +22,7 @@ Not sure which Mac you have? Apple menu → About This Mac.
 
 **4. Restart Rack** and set **Engine → Sample rate → 384 kHz**. Right-click an empty place in the rack and search for Baseband.
 
-**5. Open a patch:** File → Open, folder `plugins-.../BasebandField/patches`. Start with `night-ether.vcv`.
+**5. Open a patch:** File → Open, folder `plugins-.../BasebandField/patches`. Start with `mesh-new-york.vcv`, a real ether from a performance, then `night-ether.vcv`, which plays by itself.
 
 Stuck, or made something? Come to the [discussions](https://github.com/uvoscillator/baseband-field/discussions). Bugs and manual corrections go to the [issues](https://github.com/uvoscillator/baseband-field/issues).
 

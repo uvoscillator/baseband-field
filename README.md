@@ -5,6 +5,10 @@
 **Free and open source, now and after the beta.** No paid version, no locked modules. The license is GPL-3.0, so it stays open.
 
 ## Download and install
+### The easy way: VCV Library
+Open the [Baseband Field page](https://library.vcvrack.com/BasebandField) in the VCV Library, log in to your free VCV account and add the plugin. Then log in in Rack too, choose **Library → Update all** and restart Rack. Updates arrive the same way. The Library may be a version behind this page.
+
+### By hand
 **1. Get [VCV Rack 2](https://vcvrack.com/Rack)**, the free one is enough. Open it once.
 
 **2. Download Baseband Field 2.7.2:**

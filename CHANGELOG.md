@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.7.3
+- Module tags corrected for the VCV Library. Nothing else has changed.
+
 ## 2.7.2
 - Ether comes with a recording: eight stations from the performance *Long Delayed Echo Files* (Sergei Komarov, Lidiia Griaznova, New York, 2026). Right-click, **Example ethers**. New patch: `mesh-new-york`.
 - Ether also looks for its file next to the patch, so a patch can be sent together with a recording.

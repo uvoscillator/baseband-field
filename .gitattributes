@@ -2,3 +2,4 @@
 *.command text eol=lf
 *.vcv binary
 *.pdf binary
+*.wav binary

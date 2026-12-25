@@ -4,6 +4,7 @@
 #include "ui.hpp"
 #include "wav.hpp"
 #include <osdialog.h>
+#include <patch.hpp>
 
 inline namespace baseband {
 
@@ -25,7 +26,7 @@ struct Ether : Module {
 	dsp::SchmittTrigger rstTrigger;
 
 	// UI-side information
-	std::string path, info, error;
+	std::string path, info, error, missing, lookedNear;
 	double seconds = 0;
 	std::atomic<bool> forceRate{false};
 
@@ -45,16 +46,41 @@ struct Ether : Module {
 
 	double fileRate(const WavFile* w) { return forceRate ? 333333.0 : w->rate; }
 
-	void load(const std::string& p) {
+	bool load(const std::string& p) {
 		WavFile* w = new WavFile;
 		std::string e = w->open(p);
-		if (!e.empty()) { delete w; error = e; return; }
-		error = "";
+		if (!e.empty()) { delete w; error = e; return false; }
+		error = missing = "";
 		path = p;
 		seconds = w->frames / fileRate(w);
 		info = string::f("%g kHz  %s%d  %dch", fileRate(w) / 1000.0, w->isFloat ? "float" : "int", w->bits, w->channels);
 		progress = 0.0;
 		delete pending.exchange(w);
+		return true;
+	}
+
+	// Recordings that come with the plugin are saved as "plugin:name.wav", so example patches open on any computer.
+	static std::string bundledDir() { return asset::plugin(pluginInstance, "ethers"); }
+	static std::string slashes(std::string p) { std::replace(p.begin(), p.end(), '\\', '/'); return p; }
+	static std::string baseName(const std::string& p) { std::string q = slashes(p); return q.substr(q.find_last_of('/') + 1); }
+	static std::string portable(const std::string& p) {
+		std::string dir = slashes(bundledDir()) + "/", q = slashes(p);
+		return string::startsWith(q, dir) ? "plugin:" + q.substr(dir.size()) : p;
+	}
+	/** Opens a saved path. A file that is gone is remembered, so saving the patch does not lose it. */
+	void restore(const std::string& saved) {
+		bool bundled = string::startsWith(saved, "plugin:");
+		// only the name counts: a patch must not reach outside the folder
+		if (load(bundled ? system::join(bundledDir(), baseName(saved.substr(7))) : saved)) return;
+		missing = saved;
+		error = "Not found: " + baseName(bundled ? saved.substr(7) : saved);
+	}
+	/** Then the file may lie next to the patch: this is how a patch travels with its recording. */
+	void lookNearPatch(const std::string& patchPath) {
+		if (missing.empty() || patchPath.empty() || patchPath == lookedNear) return;
+		lookedNear = patchPath;
+		std::string e = error, beside = system::join(system::getDirectory(patchPath), baseName(string::startsWith(missing, "plugin:") ? missing.substr(7) : missing));
+		if (!system::isFile(beside) || !load(beside)) error = e;
 	}
 	void setForce(bool f) {
 		forceRate = f;
@@ -102,14 +128,14 @@ struct Ether : Module {
 
 	json_t* dataToJson() override {
 		json_t* root = json_object();
-		json_object_set_new(root, "path", json_string(path.c_str()));
+		json_object_set_new(root, "path", json_string((missing.empty() ? portable(path) : missing).c_str()));
 		json_object_set_new(root, "force333", json_boolean(forceRate));
 		return root;
 	}
 	void dataFromJson(json_t* root) override {
 		forceRate = json_is_true(json_object_get(root, "force333"));
 		json_t* p = json_object_get(root, "path");
-		if (p && json_string_length(p)) load(json_string_value(p));
+		if (p && json_string_length(p)) restore(json_string_value(p));
 	}
 	void dialog() {
 		std::string dir = path.empty() ? asset::user("") : system::getDirectory(path);
@@ -123,7 +149,10 @@ struct Ether : Module {
 struct EtherScreen : ui2::Graph {
 	Ether* m = nullptr;
 	void step() override {
-		if (m) m->collect();
+		if (m) {
+			m->collect();
+			m->lookNearPatch(APP->patch->path);
+		}
 		Graph::step();
 	}
 };
@@ -173,6 +202,17 @@ struct EtherWidget : ui2::Panel {
 		Ether* m = getModule<Ether>();
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuItem("Load IQ WAV", "", [=]() { m->dialog(); }));
+		std::vector<std::string> bundled;
+		if (system::isDirectory(Ether::bundledDir()))
+			for (const std::string& f : system::getEntries(Ether::bundledDir()))
+				if (string::lowercase(system::getExtension(f)) == ".wav") bundled.push_back(f);
+		if (!bundled.empty()) {
+			std::sort(bundled.begin(), bundled.end());
+			menu->addChild(createSubmenuItem("Example ethers", "", [=](Menu* sub) {
+				for (const std::string& f : bundled)
+					sub->addChild(createCheckMenuItem(system::getStem(f), "", [=]() { return m->path == f; }, [=]() { m->load(f); }));
+			}));
+		}
 		menu->addChild(createBoolMenuItem("Treat file as 333333 Hz", "",
 			[=]() { return m->forceRate.load(); }, [=](bool v) { m->setForce(v); }));
 	}

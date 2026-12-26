@@ -48,7 +48,7 @@ With the [Rack SDK](https://vcvrack.com/manual/Building) it builds in the usual 
 - One polyphonic cable is one TRS cord: channel 1 = I (tip), channel 2 = Q (ring). Full scale is ±5 V.
 - Frequency is 1 V = 30 kHz on every module. A semitone is then 2.5 kHz and a fourth is 12.5 kHz, so a note quantizer becomes a radio channel grid.
 - The ether runs from minus half to plus half of the Engine sample rate: ±192 kHz at 384, ±384 kHz at 768. Frequency knobs follow it. Saved frequencies never change.
-- Jacks: teal is IQ, orange is CV, white is audio, pink is gates. Round is an input, square is an output.
+- Jacks: teal is IQ, orange is CV, white is audio, pink is gates. Round is an input, square is an output. A new cable takes the colour of the jack it is pulled from (right-click a jack to switch this off).
 
 ## Modules
 | | |

@@ -17,6 +17,9 @@ extern Model *modelEther, *modelQLO, *modelShift, *modelDet, *modelTRS, *modelFa
 static const float FULL_SCALE = 5.f;        // volts
 static const float TUNE_HZ_PER_V = 30000.f; // +-5 V covers +-150 kHz
 
+/** New cables take the colour of the jack they are pulled from. One switch for the whole plugin, UI thread only. */
+bool& jackColours();
+
 /** Edge of the ether, kHz: half of the engine sample rate chosen by the player. */
 inline float edgeKhz() { return APP && APP->engine ? std::max(1.f, float(APP->engine->getSampleRate() / 2000.0)) : 192.f; }
 

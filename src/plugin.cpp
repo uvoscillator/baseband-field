@@ -2,7 +2,19 @@
 // Copyright (C) 2026 Sergei Komarov
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "plugin.hpp"
-inline namespace baseband { Plugin* pluginInstance; }
+inline namespace baseband {
+Plugin* pluginInstance;
+bool& jackColours() { static bool on = true; return on; }
+}
+json_t* settingsToJson() {
+	json_t* root = json_object();
+	json_object_set_new(root, "jackColours", json_boolean(jackColours()));
+	return root;
+}
+void settingsFromJson(json_t* root) {
+	json_t* j = json_object_get(root, "jackColours");
+	if (json_is_boolean(j)) jackColours() = json_boolean_value(j);
+}
 void init(Plugin* p) {
 	pluginInstance = p;
 	p->addModel(modelEther);

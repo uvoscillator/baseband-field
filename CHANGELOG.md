@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.7.4
+- New cables take the colour of the jack they are pulled from: teal for IQ, white for audio, orange for CV, pink for gates. Any cable can still be recoloured. To switch this off, right-click a jack.
+
 ## 2.7.3
 - Module tags corrected for the VCV Library. Nothing else has changed.
 

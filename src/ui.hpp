@@ -92,7 +92,44 @@ struct FlatKnob : app::Knob {
 /** Inputs are round, outputs are square, colour tells the kind of signal. */
 struct FlatPort : app::PortWidget {
 	NVGcolor color = SIG_CV;
+	bool byHand = false;             // the drag began on the jack itself, not in its menu, where a colour is picked on purpose
+	app::CableWidget* fresh = NULL;  // new cable being dragged from here; only compared, never followed
 	FlatPort() { box.size = Vec(20, 20); }
+	void onButton(const ButtonEvent& e) override {
+		byHand = e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT;
+		PortWidget::onButton(e);
+	}
+	/** A new cable takes the colour of its jack. Cables that are moved or cloned keep theirs. */
+	void onDragStart(const DragStartEvent& e) override {
+		app::RackWidget* rack = APP->scene->rack;
+		int next = rack->getNextCableColorId();
+		PortWidget::onDragStart(e);
+		fresh = NULL;
+		if (e.button != GLFW_MOUSE_BUTTON_LEFT || !byHand || !jackColours()) return;
+		byHand = false;
+		for (app::CableWidget* cw : rack->getIncompleteCables())
+			if (cw->getPort(type) == this) {
+				cw->color = color;
+				fresh = cw;
+				rack->setNextCableColorId(next);  // Rack's own palette did not lose a turn
+			}
+	}
+	void onDragEnd(const DragEndEvent& e) override {
+		PortWidget::onDragEnd(e);
+		fresh = NULL;
+	}
+	/** Patched backwards, from an input to one of our outputs: the source tells the colour. */
+	void onDragDrop(const DragDropEvent& e) override {
+		FlatPort* from = dynamic_cast<FlatPort*>(e.origin);
+		if (e.button == GLFW_MOUSE_BUTTON_LEFT && type == engine::Port::OUTPUT && from && from->fresh)
+			for (app::CableWidget* cw : APP->scene->rack->getIncompleteCables())
+				if (cw == from->fresh) cw->color = color;
+		PortWidget::onDragDrop(e);
+	}
+	void appendContextMenu(ui::Menu* menu) override {
+		menu->addChild(new ui::MenuSeparator);
+		menu->addChild(createBoolPtrMenuItem("Baseband Field: new cables take the colour of the jack", "", &jackColours()));
+	}
 	void draw(const DrawArgs& args) override {
 		NVGcontext* vg = args.vg;
 		Vec c = box.size.div(2);
